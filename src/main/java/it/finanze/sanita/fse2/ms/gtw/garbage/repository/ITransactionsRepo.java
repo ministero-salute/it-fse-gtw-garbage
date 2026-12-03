@@ -17,7 +17,7 @@ import it.finanze.sanita.fse2.ms.gtw.garbage.repository.entity.TransactionEvents
 
 public interface ITransactionsRepo {
 	
-	List<TransactionEventsETY> findExpiringTransactionData(String eventType);
+	List<TransactionEventsETY> findExpiringTransactionData();
 	
 	Integer deleteExpiringTransactionData(List<String> wii);
 }

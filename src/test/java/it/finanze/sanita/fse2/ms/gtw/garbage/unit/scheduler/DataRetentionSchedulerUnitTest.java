@@ -425,7 +425,6 @@ class DataRetentionSchedulerUnitTest {
 		final int size = 500;
 		mockConfigurationItems(getHoursAfterInsertion() + 1, 0, HttpStatus.OK, RetentionCase.SUCCESS);
 		given(retentionCFG.getQueryLimit()).willReturn(size);
-		when(config.isRemoveEds()).thenReturn(true);
 
 		transactionsPreparationItems(size, true, getHoursAfterInsertion());
 
@@ -447,7 +446,6 @@ class DataRetentionSchedulerUnitTest {
 		final int size = 500;
 		mockConfigurationItems(getHoursAfterInsertion(), getHoursAfterInsertion()* 2, HttpStatus.OK, RetentionCase.SUCCESS);
 		given(retentionCFG.getQueryLimit()).willReturn(size);
-		when(config.isRemoveEds()).thenReturn(true);
 
 		transactionsPreparationItems(size, true, getHoursAfterInsertion() + 1);
 		transactionsPreparationItems(size, false, getHoursAfterInsertion() + 1);
@@ -461,7 +459,7 @@ class DataRetentionSchedulerUnitTest {
 				transactions.stream()
 						.filter(t -> "SUCCESS".equals(t.getEventStatus()))
 						.collect(Collectors.toList())
-		).when(transactionsRepo).findExpiringTransactionData(anyString());
+		).when(transactionsRepo).findExpiringTransactionData();
 		retentionScheduler.run();
 
 		transactions = transactionTemplate.findAll(TransactionEventsETY.class);

@@ -6,7 +6,7 @@
 	<groupId>it.finanze.sanita.fse2</groupId>
 	<artifactId>gtw-garbage-ms</artifactId>
 	<name>gtw-garbage-ms</name>
-	<version>1.1.0</version>
+	<version>1.2.0</version>
 	<description>Gateway Garbage FSE</description>
 
 	<parent>

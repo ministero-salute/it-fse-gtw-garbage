@@ -10,7 +10,6 @@ import java.util.List;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,7 +17,6 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
-import it.finanze.sanita.fse2.ms.gtw.garbage.config.Constants;
 import it.finanze.sanita.fse2.ms.gtw.garbage.exceptions.BusinessException;
 import it.finanze.sanita.fse2.ms.gtw.garbage.repository.*;
 import it.finanze.sanita.fse2.ms.gtw.garbage.repository.entity.*;
@@ -39,28 +37,26 @@ class RetentionServicesIsolationTest {
     @MockitoBean ICfgItemsRetentionRepo itemRepo;
     @MockitoBean IConfigSRV config;
 
-    @ParameterizedTest
-    @ValueSource(booleans = {true, false})
-    void deletesMatchingTransactionsBeforeAssociatedInvocations(boolean removeEds) {
-        when(config.isRemoveEds()).thenReturn(removeEds);
+    @Test
+    void deletesMatchingTransactionsBeforeAssociatedInvocations() {
         TransactionEventsETY event = new TransactionEventsETY();
         event.setWorkflowInstanceId("workflow-1");
-        when(transactionRepo.findExpiringTransactionData(anyString())).thenReturn(List.of(event));
+        when(transactionRepo.findExpiringTransactionData()).thenReturn(List.of(event));
         when(transactionRepo.deleteExpiringTransactionData(List.of("workflow-1"))).thenReturn(3);
         when(invocationRepo.deleteMarked()).thenReturn(2);
         assertEquals(5L, transactions.deleteTransactionData());
         var order = inOrder(transactionRepo, invocationRepo);
-        order.verify(transactionRepo).findExpiringTransactionData(removeEds ? Constants.SEND_TO_INI : Constants.UAR_FINAL_STATUS);
+        order.verify(transactionRepo).findExpiringTransactionData();
         order.verify(invocationRepo).findWorkflowInstanceIdsMarkedForDeletion();
         order.verify(invocationRepo).markIdsForDeletion(List.of("workflow-1"));
         order.verify(transactionRepo).deleteExpiringTransactionData(List.of("workflow-1"));
         order.verify(invocationRepo).deleteMarked();
+        verifyNoInteractions(config);
     }
 
     @Test
     void nullSearchResultStillCleansUpMarkedInvocations() {
-        when(config.isRemoveEds()).thenReturn(false);
-        when(transactionRepo.findExpiringTransactionData(anyString())).thenReturn(null);
+        when(transactionRepo.findExpiringTransactionData()).thenReturn(null);
         assertEquals(0L, transactions.deleteTransactionData());
         verify(transactionRepo, never()).deleteExpiringTransactionData(any());
         verify(invocationRepo).findWorkflowInstanceIdsMarkedForDeletion();
@@ -70,8 +66,7 @@ class RetentionServicesIsolationTest {
 
     @Test
     void emptySearchStillCleansUpMarkedInvocations() {
-        when(config.isRemoveEds()).thenReturn(false);
-        when(transactionRepo.findExpiringTransactionData(anyString())).thenReturn(List.of());
+        when(transactionRepo.findExpiringTransactionData()).thenReturn(List.of());
         assertEquals(0L, transactions.deleteTransactionData());
         verify(transactionRepo, never()).deleteExpiringTransactionData(any());
         verify(invocationRepo).findWorkflowInstanceIdsMarkedForDeletion();
@@ -81,7 +76,6 @@ class RetentionServicesIsolationTest {
 
     @Test
     void transactionDeletionFailureStopsInvocationDeletionAndPreservesCause() {
-        when(config.isRemoveEds()).thenReturn(true);
         when(invocationRepo.findWorkflowInstanceIdsMarkedForDeletion()).thenReturn(List.of("workflow-1"));
         var failure = new IllegalStateException("Mongo unavailable");
         when(transactionRepo.deleteExpiringTransactionData(any())).thenThrow(failure);
@@ -93,7 +87,7 @@ class RetentionServicesIsolationTest {
     @ParameterizedTest
     @NullAndEmptySource
     void retriesMarkedWorkflowsEvenWithoutExpiringTransactions(List<TransactionEventsETY> events) {
-        when(transactionRepo.findExpiringTransactionData(anyString())).thenReturn(events);
+        when(transactionRepo.findExpiringTransactionData()).thenReturn(events);
         when(invocationRepo.findWorkflowInstanceIdsMarkedForDeletion()).thenReturn(List.of("pending"));
 
         transactions.deleteTransactionData();
@@ -108,7 +102,7 @@ class RetentionServicesIsolationTest {
     void mergesPendingAndNewWorkflowIdsWithoutDuplicates() {
         var event = new TransactionEventsETY();
         event.setWorkflowInstanceId("new");
-        when(transactionRepo.findExpiringTransactionData(anyString())).thenReturn(List.of(event, event));
+        when(transactionRepo.findExpiringTransactionData()).thenReturn(List.of(event, event));
         when(invocationRepo.findWorkflowInstanceIdsMarkedForDeletion()).thenReturn(List.of("pending", "new"));
 
         transactions.deleteTransactionData();
@@ -148,11 +142,12 @@ class RetentionServicesIsolationTest {
     }
 
     @Test
-    void configurationFailureIsWrappedBeforeAnyRepositoryAccess() {
-        var failure = new IllegalStateException("configuration unavailable");
-        when(config.isRemoveEds()).thenThrow(failure);
+    void transactionSearchFailureIsWrappedBeforeAnyDeletion() {
+        var failure = new IllegalStateException("Mongo unavailable");
+        when(transactionRepo.findExpiringTransactionData()).thenThrow(failure);
         assertSame(failure, assertThrows(BusinessException.class, transactions::deleteTransactionData).getCause());
-        verifyNoInteractions(transactionRepo, invocationRepo);
+        verifyNoInteractions(config, invocationRepo);
+        verify(transactionRepo, never()).deleteExpiringTransactionData(any());
     }
 
     @Test
