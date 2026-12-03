@@ -16,11 +16,9 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
-import it.finanze.sanita.fse2.ms.gtw.garbage.service.IConfigSRV;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
-import it.finanze.sanita.fse2.ms.gtw.garbage.config.Constants;
 import it.finanze.sanita.fse2.ms.gtw.garbage.exceptions.BusinessException;
 import it.finanze.sanita.fse2.ms.gtw.garbage.repository.IIniEdsInvocationRepo;
 import it.finanze.sanita.fse2.ms.gtw.garbage.repository.ITransactionsRepo;
@@ -42,16 +40,12 @@ public class DataRetentionSRV implements IDataRetentionSRV {
 	@Autowired
 	private ITransactionsRepo transactionsRepo;
 
-	@Autowired
-	private IConfigSRV configSRV;
-
 	@Override
 	public long deleteTransactionData() {
 
 		try {
 			long deleted = 0;
-			String finalStatus = configSRV.isRemoveEds() ? Constants.SEND_TO_INI : Constants.UAR_FINAL_STATUS;
-			List<TransactionEventsETY> expiringTransactions = transactionsRepo.findExpiringTransactionData(finalStatus);
+			List<TransactionEventsETY> expiringTransactions = transactionsRepo.findExpiringTransactionData();
 			Set<String> workflowIds = new LinkedHashSet<>(dataRepo.findWorkflowInstanceIdsMarkedForDeletion());
 			if (expiringTransactions != null) {
 				expiringTransactions.stream().map(TransactionEventsETY::getWorkflowInstanceId).forEach(workflowIds::add);

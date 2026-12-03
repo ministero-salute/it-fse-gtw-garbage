@@ -23,6 +23,7 @@ import org.springframework.stereotype.Repository;
 import com.mongodb.client.result.DeleteResult;
 
 import it.finanze.sanita.fse2.ms.gtw.garbage.config.RetentionCFG;
+import it.finanze.sanita.fse2.ms.gtw.garbage.config.Constants;
 import it.finanze.sanita.fse2.ms.gtw.garbage.exceptions.BusinessException;
 import it.finanze.sanita.fse2.ms.gtw.garbage.repository.ITransactionsRepo;
 import it.finanze.sanita.fse2.ms.gtw.garbage.repository.entity.TransactionEventsETY;
@@ -43,22 +44,28 @@ public class TransactionsRepo implements ITransactionsRepo {
 
 	
 	@Override
-	public List<TransactionEventsETY> findExpiringTransactionData(final String eventType) {
+	public List<TransactionEventsETY> findExpiringTransactionData() {
 		List<TransactionEventsETY> output = null;
 		try {
 			Query query = new Query();
 			query.fields().include("workflow_instance_id");
 			
 			Criteria criteria = new Criteria();
+
 			criteria.orOperator(
-					Criteria.where("eventType").is(eventType).and("eventStatus").is("SUCCESS"), 
-					Criteria.where("eventStatus").is("BLOCKING_ERROR"),
-					Criteria.where("eventStatus").is("BLOCKING_ERROR_MAX_RETRY"));
+                    // Is the last possible event
+					Criteria.where("eventType").is(Constants.UAR_FINAL_STATUS).and("eventStatus").is("SUCCESS"),
+					// Is SEND_TO_INI but the transaction was linked to an issuer with a mocked UAR
+					Criteria.where("eventType").is(Constants.SEND_TO_INI).and("eventStatus").is("SUCCESS").and("mockUar").is(true),
+                    // Is a blocking error
+                    Criteria.where("eventStatus").in("BLOCKING_ERROR", "BLOCKING_ERROR_MAX_RETRY"));
 
 			criteria.and("expiring_date").lt(new Date());
+
 			query.addCriteria(criteria);
 			query.limit(retentionCfg.getQueryLimit());
 			output = mongoTemplate.find(query, TransactionEventsETY.class);
+
 		} catch (Exception ex) {
 			log.error("Error while perform find expiring transaction data" , ex);
 			throw new BusinessException("Error while perform find expiring transaction data" , ex);

@@ -8,8 +8,7 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 final class RetentionBatchRunner {
 
-    private RetentionBatchRunner() {
-    }
+    private RetentionBatchRunner() {}
 
     static void run(String name, int chunkSize, LongSupplier deleteBatch) {
         long started = System.nanoTime();

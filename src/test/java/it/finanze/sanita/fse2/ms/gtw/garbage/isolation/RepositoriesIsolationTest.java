@@ -45,15 +45,15 @@ class RepositoriesIsolationTest {
         var event = new TransactionEventsETY();
         when(mongo.find(any(Query.class), eq(TransactionEventsETY.class))).thenReturn(List.of(event));
         Date before = new Date();
-        assertEquals(List.of(event), transactions.findExpiringTransactionData("SEND_TO_INI"));
+        assertEquals(List.of(event), transactions.findExpiringTransactionData());
         var query = ArgumentCaptor.forClass(Query.class);
         verify(mongo).find(query.capture(), eq(TransactionEventsETY.class));
         assertEquals(25, query.getValue().getLimit());
         assertEquals(new Document("workflow_instance_id", 1), query.getValue().getFieldsObject());
         Document criteria = query.getValue().getQueryObject();
-        assertEquals(List.of(new Document("eventType", "SEND_TO_INI").append("eventStatus", "SUCCESS"),
-                new Document("eventStatus", "BLOCKING_ERROR"),
-                new Document("eventStatus", "BLOCKING_ERROR_MAX_RETRY")), criteria.get("$or"));
+        assertEquals(List.of(new Document("eventType", "UAR_FINAL_STATUS").append("eventStatus", "SUCCESS"),
+                new Document("eventType", "SEND_TO_INI").append("eventStatus", "SUCCESS").append("mockUar", true),
+                new Document("eventStatus", new Document("$in", List.of("BLOCKING_ERROR", "BLOCKING_ERROR_MAX_RETRY")))), criteria.get("$or"));
         Date cutoff = criteria.get("expiring_date", Document.class).getDate("$lt");
         assertFalse(cutoff.before(before));
         assertFalse(cutoff.after(new Date()));
@@ -72,7 +72,7 @@ class RepositoriesIsolationTest {
     void transactionSearchFailureRetainsCause() {
         var failure = new IllegalStateException("query failure");
         when(mongo.find(any(Query.class), eq(TransactionEventsETY.class))).thenThrow(failure);
-        assertSame(failure, assertThrows(BusinessException.class, () -> transactions.findExpiringTransactionData("SEND_TO_INI")).getCause());
+        assertSame(failure, assertThrows(BusinessException.class, () -> transactions.findExpiringTransactionData()).getCause());
     }
 
     @Test
