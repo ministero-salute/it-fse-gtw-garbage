@@ -53,6 +53,8 @@ class RepositoriesIsolationTest {
         Document criteria = query.getValue().getQueryObject();
         assertEquals(List.of(new Document("eventType", "UAR_FINAL_STATUS").append("eventStatus", "SUCCESS"),
                 new Document("eventType", "SEND_TO_INI").append("eventStatus", "SUCCESS").append("mockUar", true),
+                new Document("eventType", "VALIDATION")
+                        .append("message", "Attenzione - è stato chiamato l'endpoint di validazione con VERIFICA"),
                 new Document("eventStatus", new Document("$in", List.of("BLOCKING_ERROR", "BLOCKING_ERROR_MAX_RETRY")))), criteria.get("$or"));
         Date cutoff = criteria.get("expiring_date", Document.class).getDate("$lt");
         assertFalse(cutoff.before(before));

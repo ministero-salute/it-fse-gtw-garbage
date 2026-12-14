@@ -19,6 +19,8 @@ public final class Constants {
 	
 	public static final String SEND_TO_INI = "SEND_TO_INI";
 	public static final String UAR_FINAL_STATUS = "UAR_FINAL_STATUS";
+	public static final String VALIDATION = "VALIDATION";
+	public static final String VALIDATION_VERIFICA_MESSAGE = "Attenzione - è stato chiamato l'endpoint di validazione con VERIFICA";
 
 	@NoArgsConstructor(access = AccessLevel.PRIVATE)
 	public static final class Collections {

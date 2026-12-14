@@ -56,6 +56,8 @@ public class TransactionsRepo implements ITransactionsRepo {
 					Criteria.where("eventType").is(Constants.UAR_FINAL_STATUS).and("eventStatus").is("SUCCESS"),
 					// Is SEND_TO_INI but the issuer was configured with a mocked UAR
 					Criteria.where("eventType").is(Constants.SEND_TO_INI).and("eventStatus").is("SUCCESS").and("mockUar").is(true),
+					// Validation with VERIFICA does not produce further events
+					Criteria.where("eventType").is(Constants.VALIDATION).and("message").is(Constants.VALIDATION_VERIFICA_MESSAGE),
                     // Is a blocking error
 					Criteria.where("eventStatus").in("BLOCKING_ERROR", "BLOCKING_ERROR_MAX_RETRY"));
 
